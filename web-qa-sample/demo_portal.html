@@ -1,0 +1,107 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>QA practice portal</title>
+<main id="app"></main>
+<script>
+const app = document.querySelector("#app");
+const signedIn = () => sessionStorage.getItem("demo-session") === "yes";
+const path = location.pathname;
+const protectedPaths = ["/dashboard", "/workflow", "/rates", "/surveys"];
+
+if (protectedPaths.includes(path) && !signedIn()) {
+  location.replace("/login");
+} else if (path === "/login") {
+  app.innerHTML = `
+    <h1>Sign in</h1>
+    <form>
+      <label>Username <input name="username" required></label>
+      <label>Password <input name="password" type="password" required></label>
+      <button>Sign in</button>
+      <p role="alert"></p>
+    </form>`;
+  const form = app.querySelector("form");
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (form.username.value === "demo-user" && form.password.value === "demo-password") {
+      sessionStorage.setItem("demo-session", "yes");
+      location.assign("/dashboard");
+    } else {
+      form.querySelector("[role=alert]").textContent = "Invalid sign-in details.";
+    }
+  });
+} else {
+  const titles = {
+    "/dashboard": "Dashboard", "/workflow": "Product Workflow",
+    "/rates": "Market Rates", "/surveys": "Surveys and Polls"
+  };
+  app.innerHTML = `<nav aria-label="Modules">
+    <a href="/workflow">Product Workflow</a>
+    <a href="/rates">Market Rates</a>
+    <a href="/surveys">Surveys and Polls</a>
+    <button id="sign-out">Sign out</button>
+  </nav><h1>${titles[path]}</h1>`;
+  app.querySelector("#sign-out").onclick = () => {
+    sessionStorage.removeItem("demo-session");
+    location.replace("/login");
+  };
+  if (path === "/workflow") {
+    // Intentional fixture error for the independent console check.
+    console.error("Demo workflow component failed to initialize.");
+  }
+  if (path === "/rates") {
+    const rates = [["Sample Alpha", 12], ["Sample Beta", 3], ["Sample Gamma", 105]];
+    app.insertAdjacentHTML("beforeend", `
+      <label>Search rates <input id="search"></label>
+      <table><thead><tr><th>Product</th><th><button id="sort">Price</button></th></tr></thead>
+        <tbody></tbody></table>
+      <form id="rate-form">
+        <label>Product name <input name="product" required></label>
+        <label>Rate amount <input name="price" type="number" required></label>
+        <button>Add rate</button>
+      </form>`);
+    const table = app.querySelector("tbody");
+    const search = app.querySelector("#search");
+    let direction = 0;
+    function renderRates() {
+      const rows = rates.filter(([name]) => name.toLowerCase().includes(search.value.toLowerCase()));
+      if (direction) rows.sort((a, b) => direction * (a[1] - b[1]));
+      table.replaceChildren(...rows.map(([name, price]) => {
+        const row = document.createElement("tr");
+        row.insertCell().textContent = name;
+        row.insertCell().textContent = price;
+        return row;
+      }));
+    }
+    search.oninput = renderRates;
+    app.querySelector("#sort").onclick = () => {
+      direction = direction === 1 ? -1 : 1;
+      renderRates();
+    };
+    app.querySelector("#rate-form").onsubmit = event => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      rates.push([fields.get("product"), Number(fields.get("price"))]);
+      renderRates();
+    };
+    renderRates();
+  }
+  if (path === "/surveys") {
+    app.insertAdjacentHTML("beforeend", `
+      <label>Record type <select>
+        <option value="all">All</option><option>Survey</option><option>Poll</option>
+      </select></label>
+      <table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody></tbody></table>`);
+    const records = [["Sample questionnaire", "Survey"], ["Sample vote", "Poll"]];
+    const select = app.querySelector("select");
+    select.onchange = () => {
+      const filtered = records.filter(([, type]) => select.value === "all" || type === select.value);
+      app.querySelector("tbody").innerHTML = filtered.map(
+        ([name, type]) => `<tr><td>${name}</td><td>${type}</td></tr>`
+      ).join("");
+    };
+    select.onchange();
+  }
+}
+</script>
+</html>

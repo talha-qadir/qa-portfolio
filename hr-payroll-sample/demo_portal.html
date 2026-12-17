@@ -1,0 +1,87 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>HR and Payroll Practice Portal</title>
+<main id="app"></main>
+<script>
+const app = document.querySelector("#app");
+const role = sessionStorage.getItem("demo-role");
+const path = location.pathname;
+const allowedRoles = ["Admin", "HR", "Supervisor"];
+const employees = [
+  { id: "DEMO-01", name: "Avery Example", team: "Operations" },
+  { id: "DEMO-02", name: "Jordan Example", team: "People" },
+  { id: "DEMO-03", name: "Morgan Example", team: "Operations" }
+];
+
+if (path === "/login") {
+  app.innerHTML = `<h1>Choose a demo role</h1>
+    <label>Demo role <select>${allowedRoles.map(item => `<option>${item}</option>`).join("")}</select></label>
+    <button>Continue</button>`;
+  app.querySelector("button").onclick = () => {
+    sessionStorage.setItem("demo-role", app.querySelector("select").value);
+    location.assign("/employees");
+  };
+} else if (!allowedRoles.includes(role)) {
+  location.replace("/login");
+} else if (path === "/employees") {
+  const scope = {
+    Admin: employees, HR: employees.filter(item => item.team === "People"),
+    Supervisor: employees.filter(item => item.team === "Operations")
+  };
+  app.innerHTML = `<h1>Employees</h1><table aria-label="Employees">
+    <thead><tr><th>ID</th><th>Name</th></tr></thead>
+    <tbody>${scope[role].map(item => `<tr><td>${item.id}</td><td>${item.name}</td></tr>`).join("")}</tbody></table>`;
+} else if (path === "/employees/create" || path === "/employees/demo-01/edit") {
+  app.innerHTML = role === "Admin"
+    ? "<h1>Employee form</h1><label>Employee name <input></label><button>Save employee</button>"
+    : "<h1>Access denied</h1>";
+} else if (path === "/attendance/requests") {
+  app.innerHTML = `<h1>Outside-geofence request</h1>
+    <dl><dt>Employee reason</dt><dd>Approved field visit</dd>
+    <dt>Reviewed by</dt><dd>Demo Reviewer</dd>
+    <dt>Review notes</dt><dd>Location exception reviewed</dd></dl>
+    <p role="status">Approved</p>`;
+} else if (path === "/attendance/geofence") {
+  app.innerHTML = `<h1>Geofence configuration</h1><button>Draw polygon</button>
+    <p role="status">Polygon mode</p>`;
+} else if (path === "/payroll") {
+  app.innerHTML = `<h1>Wage Run</h1><p role="status">Locked</p>
+    <button id="export">Export CSV</button>
+    <form><label>Start date <input name="start" type="date" required></label>
+    <label>End date <input name="end" type="date" required></label>
+    <button>Create wage run</button><p role="alert"></p></form>
+    <table aria-label="Wage runs"><thead><tr><th>Period</th></tr></thead>
+      <tbody><tr><td>2030-01-01 to 2030-01-31</td></tr></tbody></table>`;
+  const runs = [{ start: "2030-01-01", end: "2030-01-31" }];
+  app.querySelector("form").onsubmit = event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const start = fields.get("start"), end = fields.get("end");
+    const alert = app.querySelector("[role=alert]");
+    if (end < start) {
+      alert.textContent = "End date must follow start date.";
+    } else if (runs.some(run => start <= run.end && end >= run.start)) {
+      alert.textContent = "Period overlaps an existing wage run.";
+    } else {
+      runs.push({ start, end });
+      app.querySelector("tbody").insertRow().insertCell().textContent = `${start} to ${end}`;
+      alert.textContent = "";
+    }
+  };
+  app.querySelector("#export").onclick = () => {
+    const header = "EmployeeID,IBAN,BasicSalary,BasicSalaryProrated,Allowances,Deductions,OvertimePay,NetPay";
+    const rows = ["DEMO-01,DEMO-INVALID-1,5200,4800,250,90,40,5000",
+                  "DEMO-02,DEMO-INVALID-2,4500,3900,150,80,30,4000"];
+    const objectUrl = URL.createObjectURL(new Blob([[header, ...rows].join("\n")], {type: "text/csv"}));
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = "fictional-payroll.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  };
+} else {
+  app.innerHTML = "<h1>Page unavailable</h1>";
+}
+</script>
+</html>

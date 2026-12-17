@@ -1,0 +1,138 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Marketplace QA Demo</title>
+<main id="app">
+  <h1>Marketplace QA Demo</h1>
+  <section aria-label="Escrow setup">
+    <h2>Escrow setup</h2>
+    <label>Deal type <select id="deal">
+      <option>Standard</option><option>Milestone</option>
+    </select></label>
+    <div id="builder" hidden>
+      <label>Milestone title <input value="Sample delivery"></label>
+    </div>
+  </section>
+  <section aria-label="Escrow lifecycle">
+    <h2>Escrow lifecycle</h2>
+    <label>Escrow age in days <input id="age" type="number" min="0" value="0"></label>
+    <label>Demo date <input id="day" type="date" value="2030-06-10"></label>
+    <button id="inactivity">Check inactivity</button>
+    <button id="close" disabled>Finalize automatic closure</button>
+    <p>Escrow status: <output id="escrow-status">Active</output></p>
+    <p>Frozen date: <output id="frozen-date"></output></p>
+    <p>Refund requests: <output id="requests">0</output></p>
+  </section>
+  <section aria-label="Milestone payout">
+    <h2>Milestone payout</h2>
+    <label>Amount in demo credits <input id="amount" type="number" min="1" value="100"></label>
+    <p id="review-notice" hidden>Approval requires review before payout.</p>
+    <button id="approve">Approve milestone</button>
+    <p>Payout status: <output id="payout-status">Awaiting approval</output></p>
+    <p>Transfer instructions: <output id="transfers">0</output></p>
+  </section>
+  <section aria-label="Marketplace listing">
+    <h2>Marketplace listing</h2>
+    <p>Listing: Sample equipment</p>
+    <label>Demo time <input id="clock" type="datetime-local" value="2030-06-10T11:59"></label>
+    <p>Listing status: <output id="listing-status">Active</output></p>
+    <form id="offer">
+      <label>Offer credits <input type="number" min="1" required></label>
+      <button>Submit offer</button>
+      <p role="alert"></p>
+    </form>
+    <p>Accepted offers: <output id="offers">0</output></p>
+  </section>
+  <section aria-label="Dispute handling">
+    <h2>Dispute handling</h2>
+    <form id="dispute">
+      <label>Dispute reason <input required></label>
+      <button>File dispute</button>
+    </form>
+    <p>Dispute status: <output id="dispute-status">None</output></p>
+    <p>Funds status: <output id="funds-status">Held</output></p>
+    <label>Approved decision <select id="decision" disabled>
+      <option value="seller">Release to seller</option>
+      <option value="buyer">Refund to buyer</option>
+    </select></label>
+    <button id="resolve" disabled>Apply decision</button>
+    <p>Recipient: <output id="recipient"></output></p>
+  </section>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const expiry = "2030-06-10T12:00";
+const reviewThreshold = 1000;
+let lifecycle = "Active";
+let offers = 0;
+let disputeStatus = "None";
+
+get("deal").onchange = () => {
+  get("builder").hidden = get("deal").value !== "Milestone";
+};
+get("inactivity").onclick = () => {
+  const age = get("age").valueAsNumber;
+  if (lifecycle === "Closed") return;
+  if (age >= 110) {
+    lifecycle = "Closure review complete";
+    get("close").disabled = false;
+  } else if (age >= 45 && lifecycle === "Active") {
+    lifecycle = "Frozen";
+    get("frozen-date").textContent = get("day").value;
+  }
+  get("escrow-status").textContent = lifecycle;
+};
+get("close").onclick = () => {
+  if (lifecycle !== "Closure review complete") return;
+  lifecycle = "Closed";
+  get("escrow-status").textContent = lifecycle;
+  get("close").disabled = true;
+  // Intentional fixture defect: closure does not create a refund request.
+};
+get("amount").oninput = () => {
+  get("review-notice").hidden = get("amount").valueAsNumber < reviewThreshold;
+};
+get("approve").onclick = () => {
+  const amount = get("amount").valueAsNumber;
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  const requiresReview = amount >= reviewThreshold;
+  get("payout-status").textContent = requiresReview ? "Review pending" : "Payout queued";
+  get("transfers").textContent = requiresReview ? "0" : "1";
+  get("approve").disabled = true;
+  get("amount").disabled = true;
+};
+get("clock").onchange = () => {
+  get("listing-status").textContent = get("clock").value >= expiry ? "Expired" : "Active";
+};
+get("offer").onsubmit = event => {
+  event.preventDefault();
+  const notice = event.currentTarget.querySelector("[role=alert]");
+  if (get("clock").value >= expiry) {
+    notice.textContent = "Listing expired. Offer rejected.";
+    return;
+  }
+  offers++;
+  get("offers").textContent = offers;
+  notice.textContent = "Offer accepted.";
+};
+get("dispute").onsubmit = event => {
+  event.preventDefault();
+  if (disputeStatus !== "None") return;
+  disputeStatus = "Open";
+  get("dispute-status").textContent = disputeStatus;
+  get("funds-status").textContent = "Frozen";
+  get("decision").disabled = false;
+  get("resolve").disabled = false;
+};
+get("resolve").onclick = () => {
+  if (disputeStatus !== "Open") return;
+  disputeStatus = "Resolved";
+  const seller = get("decision").value === "seller";
+  get("dispute-status").textContent = disputeStatus;
+  get("funds-status").textContent = seller ? "Release queued" : "Refund queued";
+  get("recipient").textContent = seller ? "Demo seller" : "Demo buyer";
+  get("decision").disabled = true;
+  get("resolve").disabled = true;
+};
+</script>
+</html>

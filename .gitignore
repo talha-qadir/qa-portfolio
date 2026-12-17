@@ -1,0 +1,13 @@
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Python caches and virtual environments
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+.envdir/
+env/
+ENV/
